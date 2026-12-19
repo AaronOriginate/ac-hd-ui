@@ -12,12 +12,17 @@ client smooth HD copies of the interface images without changing any layout.
 - **Client add-on:** `AcUiHd.cs`. The client keeps loading and laying out the original images; at
   draw time each one is swapped for its HD copy, drawn into the same rectangle with smooth filtering.
   Sizes, tiling and hit areas come from the originals, so nothing moves or changes size.
+- **Smoothing on draw:** `AcUiHdScale.cs`. Images with no pack file (item icons, spell icons, the
+  toolbar orbs and other icons the client composes at run time) are smoothed the same way the first
+  time they are drawn, so every icon and interface image is covered. Only fonts and the mouse
+  pointer stay as they are.
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `client/AcUiHd.cs` | The add-on (one file, UnityEngine only) |
+| `client/AcUiHd.cs` | The add-on (UnityEngine only) |
+| `client/AcUiHdScale.cs` | The smoothing filter used on draw (plain C#) |
 | `client/INTEGRATION.md` | The three hooks to add in the client, and what was tested |
 | `tools/make_pack.py` | Builds the pack from the client's `extracted/textures` |
 | `tools/ui_texture_ids.txt` | The 850 interface image ids |
