@@ -4,7 +4,8 @@
 // The steps match the pack builder (tools/make_pack.py) so both kinds of image look the same:
 //   1. colour is bled into fully transparent pixels, so smoothing never pulls in dark edges;
 //   2. colour and transparency are each scaled up 4x with xBR-style edge rules (two 2x passes);
-//   3. the result is reduced to 2x by averaging, and colour is bled into transparent pixels again.
+//   3. the result is reduced to 2x by averaging and sharpened a little (unsharp mask, colour and,
+//      more gently, the outline), then colour is bled into transparent pixels again.
 //
 // The edge rules follow the xBR idea (Hyllian): at each corner of each source pixel, compare how
 // strongly the colours change along the two diagonals and, where an edge runs through the corner,
@@ -16,6 +17,12 @@ using System;
 
 public static class AcUiHdScale
 {
+    /// <summary>Unsharp mask strength for colour after the reduction to 2x (0 = none).</summary>
+    public static float Sharpen = 1.0f;
+
+    /// <summary>Unsharp mask strength for transparency, which firms up outlines (0 = none).</summary>
+    public static float SharpenEdges = 0.5f;
+
     /// <summary>
     /// Scale RGBA pixels (4 bytes a pixel, rows in any order) to twice the size.
     /// Returns the new pixels; the result is (2*w) x (2*h).
@@ -56,8 +63,43 @@ public static class AcUiHdScale
                 outp[o + 3] = (byte)((a + 2) >> 2);
             }
         }
+        Unsharp(outp, W, H, 0, 3, Sharpen);
+        if (a4 != null)
+        {
+            Unsharp(outp, W, H, 3, 1, SharpenEdges);
+        }
         Bleed(outp, W, H, 16);
         return outp;
+    }
+
+    /// <summary>
+    /// Unsharp mask on channels [first, first + count) of RGBA pixels: each value moves away from the
+    /// 3x3 blur (weights 1 2 1 / 2 4 2 / 1 2 1) of its neighbourhood by <paramref name="amount"/>.
+    /// </summary>
+    public static void Unsharp(byte[] rgba, int w, int h, int first, int count, float amount)
+    {
+        if (amount <= 0f)
+        {
+            return;
+        }
+        byte[] src = (byte[])rgba.Clone();
+        for (int y = 0; y < h; y++)
+        {
+            int y0 = y > 0 ? y - 1 : 0, y2 = y < h - 1 ? y + 1 : h - 1;
+            for (int x = 0; x < w; x++)
+            {
+                int x0 = x > 0 ? x - 1 : 0, x2 = x < w - 1 ? x + 1 : w - 1;
+                for (int c = first; c < first + count; c++)
+                {
+                    int blur = src[(y0 * w + x0) * 4 + c] + 2 * src[(y0 * w + x) * 4 + c] + src[(y0 * w + x2) * 4 + c]
+                             + 2 * src[(y * w + x0) * 4 + c] + 4 * src[(y * w + x) * 4 + c] + 2 * src[(y * w + x2) * 4 + c]
+                             + src[(y2 * w + x0) * 4 + c] + 2 * src[(y2 * w + x) * 4 + c] + src[(y2 * w + x2) * 4 + c];
+                    float v = src[(y * w + x) * 4 + c];
+                    float o = v + amount * (v - blur / 16f);
+                    rgba[(y * w + x) * 4 + c] = (byte)(o <= 0f ? 0 : o >= 255f ? 255 : (int)(o + 0.5f));
+                }
+            }
+        }
     }
 
     /// <summary>Give fully transparent pixels the average colour of their nearest visible neighbours.</summary>

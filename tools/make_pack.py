@@ -4,8 +4,11 @@
 For each interface image listed in ui_texture_ids.txt:
   1. colour is bled into fully transparent pixels, so smoothing never pulls in black edges;
   2. colour and transparency are each upscaled 4x with the xBR pixel-art filter (ffmpeg);
-  3. the result is reduced to the pack scale (2x by default) with Lanczos;
+  3. the result is reduced to the pack scale (2x by default) with Lanczos and sharpened a little
+     (unsharp mask: colour, and more gently the outline);
   4. colour is bled into transparent pixels again and the image is saved as <id>.png.
+The same steps (with a plain average for the reduction) run in the client add-on for images the
+pack does not cover, so both kinds of image look the same.
 
 The pack holds no game files of its own: it is made on the player's machine from the images
 the client has already extracted from its DAT files.
@@ -56,6 +59,21 @@ def bleed(rgba: np.ndarray, rounds: int = 16) -> np.ndarray:
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
+SHARPEN = 1.0        # colour, matches AcUiHdScale.Sharpen
+SHARPEN_EDGES = 0.5   # transparency, matches AcUiHdScale.SharpenEdges
+
+
+def unsharp(chan: np.ndarray, amount: float) -> np.ndarray:
+    """Move each value away from the 3x3 (1 2 1 / 2 4 2 / 1 2 1) blur of its neighbourhood."""
+    if amount <= 0:
+        return chan
+    v = chan.astype(np.float32)
+    p = np.pad(v, [(1, 1), (1, 1)] + [(0, 0)] * (v.ndim - 2), mode="edge")
+    blur = (p[:-2, :-2] + 2 * p[:-2, 1:-1] + p[:-2, 2:] + 2 * p[1:-1, :-2] + 4 * p[1:-1, 1:-1]
+            + 2 * p[1:-1, 2:] + p[2:, :-2] + 2 * p[2:, 1:-1] + p[2:, 2:]) / 16
+    return np.clip(np.floor(v + amount * (v - blur) + 0.5), 0, 255).astype(np.uint8)
+
+
 def xbr4(img: Image.Image, tmp: Path) -> Image.Image:
     src, dst = tmp / "in.png", tmp / "out.png"
     img.save(src)
@@ -83,8 +101,11 @@ def build_one(image_id: str, src_dir: Path, out_dir: Path, scale: int) -> str:
     if scale != 4:
         colour = colour.resize(size, Image.LANCZOS)
         alpha = alpha.resize(size, Image.LANCZOS)
-    out = np.dstack([np.asarray(colour), np.asarray(alpha)])
-    out = bleed(out)
+    rgb = unsharp(np.asarray(colour), SHARPEN)
+    a = np.asarray(alpha)
+    if a.min() < 255:
+        a = unsharp(a, SHARPEN_EDGES)
+    out = bleed(np.dstack([rgb, a]))
     img = Image.fromarray(out, "RGBA")
     if image_id in FLIPPED:
         img = img.transpose(Image.FLIP_TOP_BOTTOM)

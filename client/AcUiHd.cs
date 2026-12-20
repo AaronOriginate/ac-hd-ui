@@ -43,6 +43,10 @@ public static class AcUiHd
     // for that frame and smoothed on a later one, so opening a full pack never stalls the game
     public static double BudgetMs = 3.0;
 
+    // HD copies are drawn at 1x to 2x of the original size, so mostly a little smaller than they
+    // are: a negative mip bias keeps trilinear filtering on the sharper level
+    public static float MipBias = -0.5f;
+
     private const int MaxRebuilds = 3;
 
     private sealed class Entry
@@ -240,7 +244,8 @@ public static class AcUiHd
             hideFlags = HideFlags.HideAndDontSave,
             filterMode = FilterMode.Trilinear,
             wrapMode = wrap,
-            anisoLevel = 0
+            anisoLevel = 0,
+            mipMapBias = MipBias
         };
         t.SetPixelData(big, 0);
         t.Apply(updateMipmaps: true, makeNoLongerReadable: true);
@@ -272,6 +277,7 @@ public static class AcUiHd
             t.filterMode = FilterMode.Trilinear;
             t.wrapMode = wrap;
             t.anisoLevel = 0;
+            t.mipMapBias = MipBias;
             t.Apply(updateMipmaps: true, makeNoLongerReadable: true);
             s_Loaded++;
             s_Bytes += Size(t);

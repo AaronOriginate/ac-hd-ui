@@ -8,7 +8,7 @@ client smooth HD copies of the interface images without changing any layout.
 
 - **Pack:** an HD copy of each of the 850 interface images (frames, panels, buttons, tabs, meters,
   toolbar art), made from the client's own extracted images. Each image is upscaled 4x with the
-  xBR pixel-art filter, colour and transparency separately, then reduced to 2x.
+  xBR pixel-art filter, colour and transparency separately, reduced to 2x and sharpened a little.
 - **Client add-on:** `AcUiHd.cs`. The client keeps loading and laying out the original images; at
   draw time each one is swapped for its HD copy, drawn into the same rectangle with smooth filtering.
   Sizes, tiling and hit areas come from the originals, so nothing moves or changes size.
@@ -36,7 +36,7 @@ python3 tools/make_pack.py --src "<client data>/extracted/textures" --out "<clie
 ```
 
 `<client data>` is the client's `Application.persistentDataPath` (the folder that holds `extracted`).
-The pack is about 32 MB at 2x. Use `--scale 3` or `--scale 4` for larger copies.
+The pack is about 37 MB at 2x. Use `--scale 3` or `--scale 4` for larger copies.
 
 ## Game art
 

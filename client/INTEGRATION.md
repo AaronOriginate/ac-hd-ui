@@ -44,7 +44,8 @@ Put the line before the `Rec` recording call so snapshots record what was really
   rectangle with exactly the same crop or tiling.
 - Coordinates outside 0..1 (tiling) get a Repeat copy; everything else gets a Clamp copy, so smooth
   filtering never bleeds the opposite edge into a border.
-- HD copies use trilinear filtering with mipmaps, so they also look right at 75% and 100%.
+- HD copies use trilinear filtering with mipmaps and a mip bias of -0.5 (`AcUiHd.MipBias`), so they
+  stay sharp at 150% and still look right at 75% and 100%.
 - The batcher's atlas only takes point-filtered textures, so HD copies are drawn on their own
   (`Quad` takes the smooth path). Expect a few more draw calls, no layout change.
 - Images with no pack file are smoothed on their first draw instead (see below), from the very
@@ -57,7 +58,7 @@ Put the line before the `Rec` recording call so snapshots record what was really
    128 pixels a side: item icons with their underlays and effect patterns (`ItemIcon`), spell icons
    (`AcSpellIcon.Build`), spell component icons, the toolbar orb cut-outs (`OrbCut`, `GreyOrb`),
    and any icon the pack does not list. It runs the same steps as the pack builder (bleed, xBR-style
-   4x, average down to 2x) on the texture's own pixels, about 1-2 ms for a 32 x 32 icon, at most
+   4x, average down to 2x, unsharp mask) on the texture's own pixels, about 1-2 ms for a 32 x 32 icon, at most
    3 ms a frame; anything past that is drawn as it is for a frame and smoothed on the next.
    If the original texture is changed later (`Texture.updateCount` moves), the copy is remade;
    a texture that keeps changing is left alone after three remakes. Copies of textures the client
@@ -67,7 +68,7 @@ Put the line before the `Rec` recording call so snapshots record what was really
 
 `tools/make_pack.py` builds `<id>.png` for every id in `tools/ui_texture_ids.txt` (850 interface
 images: every `0x06` image named in the UI layouts plus those the client code names directly) from
-the player's own `extracted/textures`. It takes a few minutes and makes about 32 MB at 2x.
+the player's own `extracted/textures`. It takes a minute or two and makes about 37 MB at 2x.
 
 By default `AcUiHd` reads `<persistentDataPath>/ui-hd`. A natural place to build it is the first-run
 extraction (one more stage after `ui-textures`), or the pack can ship with the client.
